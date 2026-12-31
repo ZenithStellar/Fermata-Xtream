@@ -129,7 +129,7 @@ public class FermataWebView extends WebView
 		} else if (prefs.contains(a.getForceDarkPref())) {
 			setForceDark(addon, true);
 		} else if (prefs.contains(a.getPopupBlockerPref())) {
-			setPopupBlocking(a);
+			setPopupBlocking(getAddon());
 		}
 	}
 
