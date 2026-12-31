@@ -892,6 +892,16 @@ public class MainActivityDelegate extends ActivityDelegate
 		openModule(id, null);
 	}
 
+	/** Stub: browse-first video UI detection not shipped in this source release. */
+	protected boolean isBrowseFirstVideoUiActive(@Nullable ActivityFragment f) {
+		return false;
+	}
+
+	/** Stub: dashcam module not shipped in this source release. */
+	private boolean launchDashcamOnPhone(int id) {
+		return false;
+	}
+
 	public void openModule(int id, @Nullable Object input) {
 		final Object launchInput = input;
 		String addonClass = findAddonClassName(id);
