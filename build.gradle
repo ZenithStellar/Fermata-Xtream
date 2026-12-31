@@ -1,6 +1,6 @@
 ext {
-    VERSION_CODE = 422
-    VERSION_NAME = "2.5.1"
+    VERSION_CODE = 423
+    VERSION_NAME = "2.5.2"
     free = gradle.ext.free
     SDK_MIN_VERSION = 28
     SDK_TARGET_VERSION = 36

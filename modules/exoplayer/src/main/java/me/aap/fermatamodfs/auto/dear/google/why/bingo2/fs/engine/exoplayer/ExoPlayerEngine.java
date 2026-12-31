@@ -27,6 +27,7 @@ import androidx.media3.common.util.Util;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.datasource.cronet.CronetDataSource;
 import androidx.media3.datasource.cronet.CronetUtil;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
@@ -34,6 +35,9 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider;
+import androidx.media3.exoplayer.drm.DefaultDrmSessionManager;
+import androidx.media3.exoplayer.drm.FrameworkMediaDrm;
+import androidx.media3.exoplayer.drm.MediaDrmCallback;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 
@@ -58,7 +62,9 @@ import me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.media.engine.AudioStre
 import me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.media.engine.MediaEngine;
 import me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.media.engine.MediaEngineBase;
 import me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.media.engine.SubtitleStreamInfo;
+import me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.media.lib.M3uTrackItem;
 import me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.media.lib.MediaLib.PlayableItem;
+import me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.media.lib.PlayableItemWrapper;
 import me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.media.pref.MediaPrefs;
 import me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.media.service.MediaSessionCallback;
 import me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.media.sub.SubGrid;
@@ -98,6 +104,14 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	private final ExoPlayer player;
 	private final AudioEffects audioEffects;
 	private volatile PlayableItem source;
+	/**
+	 * ClearKey callback for the CURRENT media item — set in {@link #prepare}
+	 * right before {@code player.setMediaItem}. The media source factory
+	 * consults it only for items carrying a ClearKey DrmConfiguration.
+	 */
+	private volatile MediaDrmCallback clearKeyCallback;
+	/** Per-track User-Agent, read by {@code uaFactory} when creating HTTP data sources. */
+	private volatile String currentUa;
 	private boolean preparing;
 	private boolean buffering;
 	private boolean isHls;
@@ -105,9 +119,28 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 
 	public ExoPlayerEngine(Context ctx, Listener listener) {
 		super(listener);
-		DefaultDataSource.Factory dsFactory = new DefaultDataSource.Factory(ctx, httpDsFactory);
+		// Per-track User-Agent: the shared factories carry NO UA of their own,
+		// so a per-instance request property set here wins for both
+		// DefaultHttpDataSource and CronetDataSource (verified against the
+		// media3 1.11 source: dataSpec/factory UA paths would NOT honour a
+		// MediaItem request header for User-Agent).
+		DataSource.Factory uaFactory = () -> {
+			DataSource ds = httpDsFactory.createDataSource();
+			String ua = currentUa;
+			if ((ua != null) && !ua.isEmpty() && (ds instanceof HttpDataSource)) {
+				((HttpDataSource) ds).setRequestProperty("User-Agent", ua);
+			}
+			return ds;
+		};
+		DefaultDataSource.Factory dsFactory = new DefaultDataSource.Factory(ctx, uaFactory);
 		MediaSource.Factory msFactory =
 				new DefaultMediaSourceFactory(ctx).setDataSourceFactory(dsFactory);
+		msFactory.setDrmSessionManagerProvider(item -> {
+			MediaDrmCallback cb = clearKeyCallback;
+			return (cb == null) ? null : new DefaultDrmSessionManager.Builder()
+					.setUuidAndExoMediaDrmProvider(C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
+					.build(cb);
+		});
 		player = new ExoPlayer.Builder(ctx, new DefaultRenderersFactory(ctx) {
 			{
 				setEnableDecoderFallback(true);
@@ -166,10 +199,46 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		buffering = false;
 
 		Uri uri = source.getLocation();
-		MediaItem m = MediaItem.fromUri(uri);
+		MediaItem.Builder itemBuilder = new MediaItem.Builder().setUri(uri);
+
+		// Per-channel ClearKey + User-Agent parsed from the M3U playlist
+		// (#KODIPROP:inputstream.adaptive.license_key / #EXTVLCOPT:http-user-agent).
+		// Without this, encrypted playlists (e.g. Astro ClearKey) fail with
+		// ERROR_DRM_NO_LICENSE and UA-gated streams (403) never open.
+		M3uTrackItem m3uTrack = findM3uTrack(source);
+		String clearKey = (m3uTrack != null) ? m3uTrack.getClearKey() : null;
+		currentUa = (m3uTrack != null) ? m3uTrack.getUserAgent() : null;
+
+		if (clearKey != null) {
+			try {
+				int c = clearKey.indexOf(':');
+				clearKeyCallback = new ClearKeyDrmCallback(
+						clearKey.substring(0, c), clearKey.substring(c + 1));
+				itemBuilder.setDrmConfiguration(
+						new MediaItem.DrmConfiguration.Builder(C.CLEARKEY_UUID)
+								.setMultiSession(false).build());
+				Log.d("ClearKey DRM configured for ", source.getName());
+			} catch (Throwable err) {
+				Log.w(err, "Failed to configure ClearKey DRM — playing without DRM");
+				clearKeyCallback = null;
+			}
+		} else {
+			clearKeyCallback = null;
+		}
+
+		MediaItem m = itemBuilder.build();
 		isHls = Util.inferContentType(uri) == C.CONTENT_TYPE_HLS;
 		player.setMediaItem(m);
 		player.prepare();
+	}
+
+	@Nullable
+	private static M3uTrackItem findM3uTrack(PlayableItem s) {
+		for (; ; ) {
+			if (s instanceof M3uTrackItem) return (M3uTrackItem) s;
+			if (s instanceof PlayableItemWrapper) s = ((PlayableItemWrapper) s).getItem();
+			else return null;
+		}
 	}
 
 	@Override

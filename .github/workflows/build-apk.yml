@@ -1,0 +1,69 @@
+name: Build APK
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: '17'
+  JAVA_DISTRIBUTION: 'temurin'
+
+jobs:
+  build:
+    name: Build Fermata Xtream APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: Accept SDK licenses (lets AGP fetch NDK + cmake)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build APKs (free build, self-generated keystore)
+        env:
+          NO_GS: true
+        run: ./gradlew releaseDist -PAPP_ID_SFX= -Pfree=true --stacktrace
+
+      - name: Collect artifacts
+        run: |
+          sha="$(git rev-parse --short HEAD)"
+          ver="$(grep -oP '(?<=VERSION_NAME = ")[^"]+' build.gradle)"
+          mkdir -p dist2
+          for f in dist/*-universal.apk; do
+            [ -e "$f" ] || continue
+            cp "$f" "dist2/FermataXtream-${ver}-${sha}-universal.apk"
+          done
+          ls -la dist2
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FermataXtream-APK
+          path: dist2/*.apk
+          retention-days: 30
+          if-no-files-found: error

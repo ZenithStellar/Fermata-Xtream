@@ -108,6 +108,8 @@ public class M3uItem extends BrowsableItemBase {
 		String logo = null;
 		String tvgId = null;
 		String tvgName = null;
+		String trackUa = null;
+		String trackKey = null;
 		String trackCatchup = null;
 		String trackCatchupDays = null;
 		String trackCatchupSource = null;
@@ -246,6 +248,23 @@ public class M3uItem extends BrowsableItemBase {
 					if (first) cover = trim(l.substring(8));
 					else logo = trim(l.substring(8));
 					continue;
+				} else if (l.startsWith("#EXTVLCOPT:") || l.startsWith("#KODIPROP:")) {
+					// ClearKey / UA props — Kodi style. May sit BEFORE the
+					// #EXTINF they belong to, or between #EXTINF and the URL;
+					// both shapes accumulate into the pending track below.
+					int e = l.indexOf('=');
+					if (e > 0) {
+						int c = l.indexOf(':');
+						String k = l.substring(c + 1, e).trim().toLowerCase();
+						String v = trim(l.substring(e + 1));
+						if (k.endsWith("http-user-agent") || k.endsWith("https-user-agent")) {
+							trackUa = v;
+						} else if (k.endsWith("license_key")) {
+							String nk = ClearKey.normalise(v);
+							if (nk != null) trackKey = nk;
+						}
+					}
+					continue;
 				} else if (l.startsWith("#EXT-X-MEDIA:")) {
 					byte t = 0;
 					if (l.contains("TYPE=AUDIO")) t = M3uTrackItem.TYPE_AUDIO;
@@ -278,6 +297,7 @@ public class M3uItem extends BrowsableItemBase {
 								genre, logo, tvgId, tvgName, duration, type, trackCatchup, trackCatchupDays,
 								trackCatchupSource);
 						if (addedMs > 0) track.setAddedMs(addedMs);
+						applyStreamProps(track, trackUa, trackKey);
 						tracks.add(track);
 					} else {
 						M3uGroupItem g = groups.get(group);
@@ -291,6 +311,7 @@ public class M3uItem extends BrowsableItemBase {
 								artist, genre, logo, tvgId, tvgName, duration, type, trackCatchup,
 								trackCatchupDays, trackCatchupSource);
 						if (addedMs > 0) track.setAddedMs(addedMs);
+						applyStreamProps(track, trackUa, trackKey);
 						g.tracks.add(track);
 					}
 
@@ -304,6 +325,8 @@ public class M3uItem extends BrowsableItemBase {
 				}
 
 				name = group = album = artist = genre = logo = tvgId = tvgName = null;
+				trackUa = null;
+				trackKey = null;
 				trackCatchup = catchup;
 				trackCatchupDays = catchupDays;
 				trackCatchupSource = catchupSource;
@@ -413,6 +436,11 @@ public class M3uItem extends BrowsableItemBase {
 				.append(trackNumber).append(idPath).append(':').append(file.getRid());
 		return new M3uTrackItem(tb.releaseString(), parent, trackNumber, file, name, album, artist,
 				genre, logo, tvgId, tvgName, duration, type);
+	}
+
+	private static void applyStreamProps(M3uTrackItem track, String ua, String key) {
+		if (ua != null) track.setUserAgent(ua);
+		if (key != null) track.setClearKey(key);
 	}
 
 	protected String createSubtitle(int ngroups, int ntracks) {

@@ -39,6 +39,10 @@ public class M3uTrackItem extends PlayableItemBase {
 	private final byte type;
 	/** Xtream / playlist "added" timestamp in millis, 0 if unknown. */
 	private long addedMs;
+	/** Per-channel User-Agent from #EXTVLCOPT:http-user-agent (null = use the M3U-file setting). */
+	private String userAgentOverride;
+	/** Per-channel ClearKey "kid:key" (32-hex each) from #KODIPROP license_key (null = not encrypted). */
+	private String clearKey;
 
 	protected M3uTrackItem(String id, BrowsableItem parent, int trackNumber, VirtualResource file,
 												 String name, String album, String artist, String genre, String logo,
@@ -121,6 +125,32 @@ public class M3uTrackItem extends PlayableItemBase {
 		this.addedMs = addedMs;
 	}
 
+	/**
+	 * ClearKey for this channel in "kid:key" form (32-hex each), parsed from
+	 * #KODIPROP:inputstream.adaptive.license_key by M3uItem. Null = plain.
+	 */
+	@Nullable
+	public String getClearKey() {
+		return clearKey;
+	}
+
+	void setClearKey(String clearKey) {
+		this.clearKey = clearKey;
+	}
+
+	void setUserAgent(String agent) {
+		this.userAgentOverride = (agent != null) ? agent.trim() : null;
+	}
+
+	@Nullable
+	@Override
+	public String getUserAgent() {
+		String a = userAgentOverride;
+		if ((a != null) && !a.isEmpty()) return a;
+		VirtualResource r = getM3uItem().getResource();
+		return (r instanceof M3uFile) ? ((M3uFile) r).getUserAgent() : null;
+	}
+
 	@Override
 	public boolean isVideo() {
 		return (type & TYPE_VIDEO) != 0;
@@ -169,12 +199,5 @@ public class M3uTrackItem extends PlayableItemBase {
 		String id = getId();
 		if (id.startsWith(s)) return id;
 		return id.substring(id.indexOf(s));
-	}
-
-	@Nullable
-	@Override
-	public String getUserAgent() {
-		VirtualResource r = getM3uItem().getResource();
-		return (r instanceof M3uFile) ? ((M3uFile) r).getUserAgent() : null;
 	}
 }
