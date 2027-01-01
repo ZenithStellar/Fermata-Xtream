@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.media3.exoplayer.drm.ExoMediaDrm;
 import androidx.media3.exoplayer.drm.MediaDrmCallback;
 
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.media.lib.ClearKey;
