@@ -35,22 +35,22 @@ public final class ClearKeyDrmCallback implements MediaDrmCallback {
 
 	@NonNull
 	@Override
-	public byte[] executeProvisionRequest(@NonNull UUID uuid,
-																					@NonNull ExoMediaDrm.ProvisionRequest request) {
+	public MediaDrmCallback.Response executeProvisionRequest(@NonNull UUID uuid,
+																									 @NonNull ExoMediaDrm.ProvisionRequest request) {
 		throw new UnsupportedOperationException("clearkey needs no provisioning");
 	}
 
 	@NonNull
 	@Override
-	public byte[] executeKeyRequest(@NonNull UUID uuid,
-																	@NonNull ExoMediaDrm.KeyRequest request) {
+	public MediaDrmCallback.Response executeKeyRequest(@NonNull UUID uuid,
+																						 @NonNull ExoMediaDrm.KeyRequest request) {
 		byte[] kid = ClearKey.hexToBytes(kidHex);
 		byte[] cek = ClearKey.hexToBytes(cekHex);
 		String json = "{\"keys\":[{\"kty\":\"oct\",\"k\":\"" +
 				toB64Url(cek) + "\",\"kid\":\"" + toB64Url(kid) +
 				"\"}],\"type\":\"temporary\"}";
 		Log.d("ClearKeyDrmCallback: answering key request for kid=", kidHex);
-		return json.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		return new MediaDrmCallback.Response(json.getBytes(StandardCharsets.UTF_8));
 	}
 
 	private static String toB64Url(byte[] bytes) {
