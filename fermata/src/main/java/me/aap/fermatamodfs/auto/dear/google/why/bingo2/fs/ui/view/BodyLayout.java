@@ -372,6 +372,7 @@ public class BodyLayout extends SplitLayout
 	@Override
 	public void onActivityEvent(MainActivityDelegate a, long e) {
 		if (handleActivityDestroyEvent(a, e)) {
+			cancelStartingPlayback();
 			FermataServiceUiBinder b = a.getMediaServiceBinder();
 			b.removeBroadcastListener(this);
 			b.getMediaSessionCallback().removeBroadcastListener(this);
@@ -487,9 +488,31 @@ public class BodyLayout extends SplitLayout
 		positionWatchStamp = null;
 	}
 
+	/**
+	 * getActivity() throws IllegalArgumentException("Unsupported context: ContextImpl")
+	 * once the hosting activity is gone (e.g. MainCarActivity destroyed clears
+	 * ActivityDelegate.contextToDelegate while the app-wide Handler still has a
+	 * watchPlaybackPosition runnable queued). The watch loop must stop quietly
+	 * instead of crashing the process.
+	 */
+	@Nullable
+	private MainActivityDelegate safeActivity() {
+		try {
+			return getActivity();
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+
 	private void watchPlaybackPosition(Object stamp) {
 		if (positionWatchStamp != stamp || startingPlayback.isDone()) return;
-		FermataServiceUiBinder binder = getActivity().getMediaServiceBinder();
+		MainActivityDelegate a = safeActivity();
+		if (a == null) {
+			// Hosting activity is gone — end the watch silently.
+			cancelStartingPlayback();
+			return;
+		}
+		FermataServiceUiBinder binder = a.getMediaServiceBinder();
 		MediaEngine eng = binder.getCurrentEngine();
 		MediaLib.PlayableItem item = binder.getCurrentItem();
 		if (eng == null) {
@@ -530,10 +553,12 @@ public class BodyLayout extends SplitLayout
 				completeStartingPlayback();
 				return;
 			}
-			App.get().getHandler().postDelayed(() -> watchPlaybackPosition(stamp), 200);
+			if (safeActivity() != null)
+				App.get().getHandler().postDelayed(() -> watchPlaybackPosition(stamp), 200);
 		}).onFailure(err -> {
 			if (positionWatchStamp != stamp || startingPlayback.isDone()) return;
-			App.get().getHandler().postDelayed(() -> watchPlaybackPosition(stamp), 300);
+			if (safeActivity() != null)
+				App.get().getHandler().postDelayed(() -> watchPlaybackPosition(stamp), 300);
 		});
 	}
 
