@@ -166,6 +166,12 @@ public class WebBrowserAddon implements FermataFragmentAddon, SharedPreferenceSt
 		return DARK_MODE;
 	}
 
+	private static final Pref<BooleanSupplier> POPUP_BLOCKER = Pref.b("POPUP_BLOCKER", false);
+
+	public Pref<BooleanSupplier> getPopupBlockerPref() {
+		return POPUP_BLOCKER;
+	}
+
 	public Pref<Supplier<String>> getUserAgentPref() {
 		return USER_AGENT;
 	}
