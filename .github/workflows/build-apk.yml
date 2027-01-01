@@ -54,9 +54,18 @@ jobs:
           sha="$(git rev-parse --short HEAD)"
           ver="$(grep -oP '(?<=VERSION_NAME = ")[^"]+' build.gradle)"
           mkdir -p dist2
-          for f in dist/*-universal.apk; do
+          ls -la dist
+          # releaseDist emits BOTH auto and mobile universal APKs — keep them
+          # apart. The AUTO flavour is the Android Auto app (CarService,
+          # ProjectionService, full automotive_app_desc); the MOBILE flavour
+          # is phone-only and shows up in AA as a media app only.
+          for f in dist/*-auto-release-universal.apk; do
             [ -e "$f" ] || continue
-            cp "$f" "dist2/FermataXtream-${ver}-${sha}-universal.apk"
+            cp "$f" "dist2/FermataXtream-${ver}-${sha}-auto-universal.apk"
+          done
+          for f in dist/*-mobile-release-universal.apk; do
+            [ -e "$f" ] || continue
+            cp "$f" "dist2/FermataXtream-${ver}-${sha}-mobile-universal.apk"
           done
           ls -la dist2
 
