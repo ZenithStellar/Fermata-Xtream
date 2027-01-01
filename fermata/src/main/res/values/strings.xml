@@ -432,4 +432,6 @@
     <string name="err_failed_install_module">Failed to install module: %1$s</string>
     <string name="err_failed_to_download">Failed to download %1$s</string>
     <string name="err_no_audio_record_perm">Audio recording permission is not granted</string>
+    <string name="aa_rail_toggle">Toggle Android Auto bar</string>
+    <string name="restart">Restart</string>
 </resources>

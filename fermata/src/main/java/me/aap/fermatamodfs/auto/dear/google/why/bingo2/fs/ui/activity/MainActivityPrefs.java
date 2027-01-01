@@ -39,6 +39,10 @@ public interface MainActivityPrefs
 
 	Pref<IntSupplier> THEME_MAIN = Pref.i("THEME_MAIN", THEME_DARK);
 	/** Custom theme shell/window background image URI (paid builds). Empty = theme default. */
+	Pref<IntSupplier> AA_CORNER_RADIUS_PERCENT = Pref.i("AA_CORNER_RADIUS_PERCENT", 100);
+	Pref<BooleanSupplier> AA_COMPACT_CONTROLS = Pref.b("AA_COMPACT_CONTROLS", true);
+	Pref<BooleanSupplier> AA_RAIL_START_COLLAPSED = Pref.b("AA_RAIL_START_COLLAPSED", false);
+	Pref<BooleanSupplier> AA_RAIL_HANDLE = Pref.b("AA_RAIL_HANDLE", true);
 	Pref<BooleanSupplier> PASSENGER_REMOTE_ENABLED = Pref.b("PASSENGER_REMOTE_ENABLED", false);
 	Pref<Supplier<String>> THEME_BACKGROUND_URI = Pref.s("THEME_BACKGROUND_URI", (String) null);
 	Pref<BooleanSupplier> HIDE_BARS = Pref.b("HIDE_BARS", false);

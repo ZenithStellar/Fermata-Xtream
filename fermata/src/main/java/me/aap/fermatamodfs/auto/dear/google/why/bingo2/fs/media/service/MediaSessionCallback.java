@@ -1665,4 +1665,13 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			if (playbackTimer == this) onStop();
 		}
 	}
+
+	/** Called when the Android Auto car screen is left (e.g. Fermata FS closed). */
+	public void onCarScreenLeft() {
+		onCarScreenShown();
+	}
+
+	public void onCarScreenShown() {
+	}
+
 }
