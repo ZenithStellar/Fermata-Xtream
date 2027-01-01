@@ -473,6 +473,11 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 	}
 
+	public void restart() {
+		finish();
+		getHandler().postDelayed(() -> System.exit(0), 500);
+	}
+
 	public void recreate() {
 		if (AUTO && isCarActivityNotMirror()) showAlert(getContext(), R.string.please_restart_app);
 		else getHandler().post(super::recreate);
